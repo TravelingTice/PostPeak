@@ -2,6 +2,8 @@
 
 # PostPeak
 
+**[postpeak.ticekralt.com](https://postpeak.ticekralt.com)** · [Download](https://github.com/TravelingTice/PostPeak/releases/latest/download/PostPeak.zip)
+
 A tiny native macOS menu bar app that tells you whether **right now** is a cold, warm or golden time to post tech / indie-dev content on **X** and **Reddit** — translated into whatever timezone you're currently in.
 
 - Menu bar: colored dot + live heat %, `● 86%` (green < 40, orange 40–69, red ≥ 70)
@@ -21,3 +23,7 @@ swift test                         # model tests (timezones, DST, interpolation,
 ```
 
 The icon is drawn in code by `scripts/make-icon.swift` (delete `Resources/AppIcon.png` to regenerate).
+
+The landing page lives in `site/` and deploys to Cloudflare with `cd site && npx wrangler deploy`.
+
+Made by [Tice Kralt](https://ticekralt.com). MIT licensed.
