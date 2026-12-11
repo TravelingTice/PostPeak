@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PostPeak — the best time to post, in your menu bar</title>
+<meta name="description" content="PostPeak is a free, open-source Mac menu bar app that shows whether right now is a cold, warm or golden time to post tech content on X and Reddit, in your own timezone.">
+<meta name="theme-color" content="#140c26">
+<meta property="og:title" content="PostPeak">
+<meta property="og:description" content="Know when to post on X and Reddit, wherever you are. A tiny, free Mac menu bar app.">
+<meta property="og:image" content="https://postpeak.ticekralt.com/img/main.webp">
+<link rel="icon" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --night: #140c26;
+    --plum: #1f1438;
+    --plum-2: #2a1b4a;
+    --line: rgba(237, 230, 255, 0.12);
+    --text: #ede6ff;
+    --muted: #a99bc9;
+    --cold: #34c759;
+    --warm: #ff9500;
+    --hot: #ff3b30;
+    --tier: var(--warm);
+    --gutter: clamp(16px, 4vw, 48px);
+    --max: 1160px;
+    --bar: 34px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar) + 16px); }
+  body {
+    margin: 0;
+    background: var(--night);
+    color: var(--text);
+    font: 400 17px/1.55 "Schibsted Grotesk", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: inherit; }
+  img { display: block; max-width: 100%; height: auto; }
+  :focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; border-radius: 6px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+
+  /* Menu bar */
+  .menubar {
+    position: fixed; inset: 0 0 auto 0; z-index: 10;
+    height: var(--bar);
+    background: rgba(28, 18, 52, 0.72);
+    backdrop-filter: saturate(160%) blur(18px);
+    -webkit-backdrop-filter: saturate(160%) blur(18px);
+    border-bottom: 1px solid var(--line);
+    font-size: 13.5px;
+  }
+  .menubar .wrap { height: 100%; display: flex; align-items: center; gap: 22px; }
+  .menubar a { text-decoration: none; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .brand img { width: 20px; height: 20px; }
+  .menu-links { display: flex; gap: 20px; color: var(--muted); }
+  .menu-links a:hover { color: var(--text); }
+  .menubar .right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .clock { color: var(--muted); position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+  .slot { width: 380px; display: flex; justify-content: center; }
+  .shot-hang { display: flex; justify-content: center; }
+  .status-item {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-weight: 600; padding: 2px 8px; border-radius: 5px;
+  }
+  .status-item:hover { background: rgba(237, 230, 255, 0.1); }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--tier);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tier) 30%, transparent);
+    flex: none;
+  }
+
+  /* Hero */
+  .hero { position: relative; padding-top: calc(var(--bar) + clamp(48px, 9vw, 110px)); }
+  .hero::before {
+    content: ""; position: absolute; inset: 0 0 30% 0; z-index: -1;
+    background: radial-gradient(60% 70% at 78% 0%, #3a2266 0%, transparent 70%);
+  }
+  .hero-grid {
+    display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: clamp(32px, 5vw, 72px);
+    align-items: start;
+  }
+  h1 {
+    font-size: clamp(44px, 7.4vw, 92px);
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    font-weight: 800;
+    margin: 0 0 28px;
+    max-width: 10ch;
+  }
+  .lede { font-size: clamp(18px, 1.6vw, 20px); color: var(--muted); max-width: 34em; margin: 0 0 34px; }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 12px;
+    font-weight: 700; font-size: 16px; text-decoration: none;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--text); color: var(--night); }
+  .btn-primary:hover { background: #fff; }
+  .btn-ghost { border: 1px solid var(--line); background: rgba(237, 230, 255, 0.04); }
+  .btn-ghost:hover { background: rgba(237, 230, 255, 0.1); }
+  .fine { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
+
+  .shot-hang { position: relative; margin-top: calc(-1 * clamp(48px, 9vw, 110px) + 4px); }
+  .shot-hang img {
+    filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px rgba(0,0,0,.6));
+  }
+
+  /* Live curve */
+  .live { margin-top: clamp(56px, 8vw, 96px); }
+  .live-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; margin-bottom: 18px; }
+  .live-now { font-size: clamp(20px, 2.2vw, 26px); font-weight: 600; letter-spacing: -0.01em; max-width: 34em; margin: 0; }
+  .live-now .score { color: var(--tier); font-weight: 800; }
+  .seg {
+    display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px;
+    background: rgba(237, 230, 255, 0.07); border: 1px solid var(--line);
+  }
+  .seg button {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted);
+    background: none; border: 0; border-radius: 7px; padding: 6px 14px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: #3b7bf6; color: #fff; }
+  .curve-box { position: relative; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #curve { display: block; width: 100%; height: clamp(200px, 26vw, 280px); touch-action: pan-y; cursor: crosshair; }
+  .tip {
+    position: absolute; top: 8px; pointer-events: none;
+    background: rgba(31, 20, 56, 0.92); border: 1px solid var(--line);
+    border-radius: 9px; padding: 7px 10px; font-size: 13px; line-height: 1.35;
+    white-space: nowrap; transform: translateX(-50%); opacity: 0; transition: opacity .12s;
+  }
+  .tip.on { opacity: 1; }
+  .tip b { display: block; }
+  .tip span { color: var(--muted); }
+  .caption { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+
+  section { padding: clamp(72px, 10vw, 140px) 0 0; }
+  h2 {
+    font-size: clamp(32px, 4.4vw, 54px); line-height: 1.02; letter-spacing: -0.03em;
+    font-weight: 800; margin: 0 0 18px; max-width: 16ch;
+  }
+  h3 { font-size: 22px; letter-spacing: -0.015em; margin: 0 0 10px; line-height: 1.2; }
+  .intro { color: var(--muted); max-width: 36em; margin: 0; }
+
+  /* Tiers */
+  .scale { margin-top: 44px; display: grid; grid-template-columns: 40fr 30fr 30fr; }
+  .scale > div { padding-top: 18px; border-top: 6px solid; padding-right: 20px; }
+  .scale .c { border-color: var(--cold); }
+  .scale .w { border-color: var(--warm); }
+  .scale .h { border-color: var(--hot); }
+  .scale .range { font-size: 14px; color: var(--muted); }
+  .scale h3 { margin: 4px 0 6px; }
+  .scale p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  /* Features */
+  .features { display: grid; gap: clamp(64px, 9vw, 120px); margin-top: clamp(48px, 6vw, 72px); }
+  .feature { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
+  .feature:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .feature:nth-child(even) .shot { order: 2; }
+  .feature .shot {
+    padding: clamp(14px, 2.4vw, 28px); border-radius: 22px;
+    background: radial-gradient(120% 120% at 0% 0%, #3a2266, #1f1438 70%);
+    border: 1px solid var(--line);
+  }
+  .feature .shot img { width: 100%; border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(237, 230, 255, 0.1); }
+  .feature p { color: var(--muted); margin: 0 0 14px; max-width: 30em; }
+  .feature ul { margin: 0; padding: 0; list-style: none; color: var(--muted); }
+  .feature li { padding: 8px 0; border-top: 1px solid var(--line); }
+  .feature li strong { color: var(--text); font-weight: 600; }
+
+  /* Heatmap */
+  .heat-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px; }
+  .heat-head label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+  select {
+    font: inherit; font-size: 15px; color: var(--text);
+    background: var(--plum); border: 1px solid var(--line); border-radius: 9px;
+    padding: 9px 12px; max-width: 100%;
+  }
+  .heatmap { margin-top: 32px; padding: 3px; display: grid; grid-template-columns: 40px repeat(24, minmax(0, 1fr)); gap: 3px; font-size: 12px; }
+  .heatmap .day { color: var(--muted); align-self: center; }
+  .heatmap .hr { color: var(--muted); text-align: left; grid-row: 1; }
+  .cell { aspect-ratio: 1 / 1.25; border-radius: 3px; position: relative; }
+  .cell.now { outline: 2px solid var(--text); outline-offset: 1px; z-index: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  /* Honest */
+  .honest { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 5vw, 72px); margin-top: 44px; }
+  .honest h3 { display: flex; align-items: center; gap: 10px; }
+  .honest ul { list-style: none; margin: 0; padding: 0; }
+  .honest li { padding: 14px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  .honest li strong { display: block; color: var(--text); font-weight: 600; }
+
+  /* Install */
+  .steps { list-style: none; counter-reset: s; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px clamp(28px, 5vw, 72px); max-width: 980px; }
+  .steps li { counter-increment: s; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 16px; }
+  .steps li::before {
+    content: counter(s); display: grid; place-items: center;
+    width: 30px; height: 30px; border-radius: 50%; margin-bottom: 14px;
+    background: var(--plum-2); color: var(--text); font-weight: 700; font-size: 15px;
+  }
+  .steps strong { color: var(--text); display: block; font-weight: 600; margin-bottom: 4px; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  .cmd {
+    display: flex; align-items: center; gap: 8px; margin-top: 10px;
+    background: var(--plum); border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 8px 10px;
+  }
+  .cmd code { overflow-x: auto; white-space: nowrap; flex: 1; color: var(--text); scrollbar-width: none; }
+  .cmd button {
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--text);
+    background: var(--plum-2); border: 0; border-radius: 6px; padding: 5px 9px; cursor: pointer; flex: none;
+  }
+
+  /* Open source */
+  .oss { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+  .oss p { color: var(--muted); max-width: 30em; }
+  pre.code {
+    margin: 0; padding: 22px; border-radius: 14px; overflow-x: auto;
+    background: var(--plum); border: 1px solid var(--line); line-height: 1.7; color: var(--muted);
+  }
+  pre.code .k { color: #c9a7ff; }
+  pre.code .t { color: var(--text); }
+  pre.code .hot { color: var(--hot); font-weight: 700; }
+
+  footer { margin-top: clamp(96px, 12vw, 160px); border-top: 1px solid var(--line); padding: 36px 0 calc(36px + env(safe-area-inset-bottom)); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+  .maker { display: flex; align-items: center; gap: 12px; }
+  .maker img { width: 40px; height: 40px; }
+  .maker a { font-weight: 700; text-decoration-color: rgba(237,230,255,.35); text-underline-offset: 3px; }
+  .maker a:hover { text-decoration-color: var(--text); }
+  footer nav { display: flex; gap: 20px; color: var(--muted); font-size: 15px; }
+  footer nav a { text-decoration: none; }
+  footer nav a:hover { color: var(--text); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pulse { animation: pulse 2.2s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+    @keyframes pulse { 0% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+    .shot-hang img { animation: drop .7s cubic-bezier(.2, .9, .3, 1.15) .15s both; transform-origin: 50% 0; }
+    @keyframes drop { from { opacity: 0; transform: translateY(-12px) scale(.96); } }
+  }
+
+  @media (max-width: 900px) {
+    .hero-grid, .feature, .honest, .oss { grid-template-columns: minmax(0, 1fr); }
+    .feature:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
+    .feature:nth-child(even) .shot { order: 0; }
+    .shot-hang { margin-top: 0; }
+    .slot { width: auto; }
+    .shot-hang img { width: min(100%, 360px); }
+    h1 { max-width: 12ch; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .menu-links, .clock { display: none; }
+    .scale { grid-template-columns: 1fr; gap: 26px; }
+    .steps { grid-template-columns: minmax(0, 1fr); }
+    .ctas .btn { flex: 1 1 100%; justify-content: center; }
+    .heatmap { grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 10px; }
+    .cell { border-radius: 2px; aspect-ratio: 1 / 1.8; }
+  }
+</style>
+</head>
+<body>
+
+<header class="menubar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="img/favicon.png" alt="" width="20" height="20">PostPeak</a>
+    <nav class="menu-links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#week">Your week</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/TravelingTice/PostPeak">GitHub</a>
+    </nav>
+    <div class="right">
+      <span class="clock num" id="clock"></span>
+      <div class="slot"><a class="status-item num" href="#live" aria-label="Current posting heat"><span class="dot"></span><span id="bar-score">–</span></a></div>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Post when the internet is awake.</h1>
+        <p class="lede">PostPeak lives in your Mac's menu bar and tells you how good <strong>right now</strong> is for posting tech and indie-dev content on X and Reddit. Green is quiet, orange is fine, red is the golden window. Every time is shown in your own timezone, wherever you're working from.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="https://github.com/TravelingTice/PostPeak/releases/latest/download/PostPeak.zip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+            Download for macOS
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/TravelingTice/PostPeak">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+            Source on GitHub
+          </a>
+        </div>
+        <p class="fine">Free and open source. Needs macOS 14 Sonoma or later, runs on Apple Silicon and Intel.</p>
+      </div>
+      <div class="shot-hang">
+        <img src="img/main.webp" width="360" height="590" alt="The PostPeak popover: a 61% warm score, a countdown to the next hot window, a 24-hour activity curve, X and Reddit scores and a seven-day overview." fetchpriority="high">
+      </div>
+    </div>
+
+    <div class="wrap live" id="live">
+      <div class="live-head">
+        <p class="live-now" id="live-now">Working out the current heat for your timezone…</p>
+        <div class="seg" role="group" aria-label="Platform">
+          <button type="button" data-p="all" aria-pressed="true">All</button>
+          <button type="button" data-p="x" aria-pressed="false">X</button>
+          <button type="button" data-p="reddit" aria-pressed="false">Reddit</button>
+        </div>
+      </div>
+      <div class="curve-box">
+        <svg id="curve" role="img" aria-label="Posting heat over the next 24 hours in your local time"></svg>
+        <div class="tip" id="tip" aria-hidden="true"></div>
+      </div>
+      <p class="caption">The next 24 hours in your local time, drawn by the same model the app runs. Hover or drag across it to check any moment.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Three colors, one glance.</h2>
+      <p class="intro">The dot in your menu bar changes color with the heat score. You don't need to open anything to know whether to hold a post or send it.</p>
+      <div class="scale">
+        <div class="c"><span class="range num">0 to 39%</span><h3>Cold</h3><p>Quiet hours or a weekend drop-off. Save your launch.</p></div>
+        <div class="w"><span class="range num">40 to 69%</span><h3>Warm</h3><p>Decent activity. Fine for updates and replies.</p></div>
+        <div class="h"><span class="range num">70 to 100%</span><h3>Hot</h3><p>The golden window. Ship the big post now.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Everything fits in one click.</h2>
+      <div class="features">
+        <article class="feature">
+          <div class="shot"><img src="img/d-hover.webp" width="348" height="250" loading="lazy" decoding="async" alt="The countdown banner reads Next Hot window in 2d 18h, Mon 17:45, peaks at 92%. Below it the 24-hour curve shows a tooltip: Sat 14:18 UTC+7, Sat 02:18 EST, 12% cold."></div>
+          <div>
+            <h3>See when the next window opens</h3>
+            <p>When it's quiet, PostPeak counts down to the next hot window and shows how high it will peak. When it's hot, it tells you how long you have left.</p>
+            <ul>
+              <li><strong>Rolling 24-hour curve.</strong> Two hours back, twenty-two ahead, with a marker on now.</li>
+              <li><strong>Hover any point.</strong> You get your local time, US Eastern time and the score side by side.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="feature">
+          <div class="shot"><img src="img/d-cards.webp" width="348" height="63" loading="lazy" decoding="async" alt="Two cards: X (Tech) 61%, hot at Mon 20:30, and Reddit (Tech) 55%, hot at Mon 17:45."></div>
+          <div>
+            <h3>X and Reddit peak at different times</h3>
+            <p>Tech X is busiest Tuesday to Thursday, mid-morning and lunchtime US Eastern. Reddit rewards posting an hour or two before people start browsing, so its window opens earlier.</p>
+            <ul>
+              <li><strong>Switch between All, X and Reddit.</strong> All shows whichever platform is hotter right now.</li>
+              <li><strong>Choose what the menu bar shows.</strong> The best of both, X only, or Reddit only.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="feature">
+          <div class="shot"><img src="img/d-week.webp" width="348" height="340" loading="lazy" decoding="async" alt="A preview of Tuesday on X: the curve climbs to 100% around 21:00 local time. The week strip below shows Tuesday's peak of 100 highlighted."></div>
+          <div>
+            <h3>Plan the week, not just today</h3>
+            <p>The week strip shows each day's peak, so on a Friday night you can see Tuesday is the day to launch. Click a day to see its full curve, then go back to live.</p>
+          </div>
+        </article>
+        <article class="feature">
+          <div class="shot"><img src="img/d-settings.webp" width="348" height="168" loading="lazy" decoding="async" alt="Settings: Menu bar shows Combined (Best), Time format System, Launch at Login switched on."></div>
+          <div>
+            <h3>Built for people who don't live in New York</h3>
+            <p>The engagement data follows US Eastern time, daylight saving included, because that's when the English-speaking tech crowd is online. PostPeak translates it into your clock. Fly from Bali to Lisbon and it updates the moment your Mac changes timezone.</p>
+            <ul>
+              <li><strong>No Dock icon, no window.</strong> Just the dot in your menu bar.</li>
+              <li><strong>Launch at login, 12 or 24-hour time.</strong></li>
+              <li><strong>Works offline.</strong> No account, no tracking, no API keys.</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="week">
+    <div class="wrap">
+      <div class="heat-head">
+        <div>
+          <h2>Your week, in your hours.</h2>
+          <p class="intro">The best of X and Reddit for every hour of the week. Pick another timezone to see where the golden hours land there.</p>
+        </div>
+        <label>Timezone<select id="tz"></select></label>
+      </div>
+      <div class="heatmap" id="heatmap" role="img" aria-label="Weekly posting heat by local hour"></div>
+      <div class="legend">
+        <span><i style="background:var(--cold)"></i>Cold</span>
+        <span><i style="background:var(--warm)"></i>Warm</span>
+        <span><i style="background:var(--hot)"></i>Hot</span>
+        <span><i style="outline:2px solid var(--text);outline-offset:-2px"></i>Right now</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>What it's good at, and what it isn't.</h2>
+      <div class="honest">
+        <div>
+          <h3><span class="dot" style="--tier:var(--cold)"></span>Good at</h3>
+          <ul>
+            <li><strong>Answering one question fast</strong>Is now a good time to post? The answer is always in your menu bar.</li>
+            <li><strong>Getting timezones right</strong>Your local time, US Eastern and daylight saving are handled for you, even as you travel.</li>
+            <li><strong>Staying out of the way</strong>A native Swift app under 1 MB. It recalculates once a minute and uses almost no battery.</li>
+            <li><strong>Being yours to change</strong>All the data sits in one readable file. Tweak it to match your audience.</li>
+          </ul>
+        </div>
+        <div>
+          <h3><span class="dot" style="--tier:var(--hot)"></span>Not built for</h3>
+          <ul>
+            <li><strong>Your own analytics</strong>Scores come from published engagement studies, not from your followers. Your audience may differ.</li>
+            <li><strong>Every network</strong>Only X and Reddit for now, tuned for English-speaking tech audiences.</li>
+            <li><strong>Windows, Linux or older Macs</strong>It needs macOS 14 Sonoma or later.</li>
+            <li><strong>A one-click first launch</strong>The app isn't notarized by Apple yet, so macOS asks you to approve it once.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install in a minute.</h2>
+      <ol class="steps">
+        <li><strong>Download</strong><a href="https://github.com/TravelingTice/PostPeak/releases/latest/download/PostPeak.zip">PostPeak.zip</a> from the latest GitHub release.</li>
+        <li><strong>Move it to Applications</strong>Unzip and drag PostPeak into your Applications folder.</li>
+        <li><strong>Approve it once</strong>Open it. If macOS blocks it, go to System Settings, Privacy &amp; Security and click Open Anyway. Or run:
+          <div class="cmd"><code id="cmd">xattr -dr com.apple.quarantine /Applications/PostPeak.app</code><button type="button" id="copy">Copy</button></div>
+        </li>
+        <li><strong>Look up</strong>The dot and score appear in your menu bar. On a MacBook with a notch, a crowded menu bar can hide it behind the notch, so free up some space if you don't see it.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap oss">
+      <div>
+        <h2>Open source, down to the numbers.</h2>
+        <p>PostPeak is MIT licensed. The whole model is a table of hourly scores per weekday, smoothed between hours. Disagree with Tuesday at 9? Change the number, run the build script and you have your own version.</p>
+        <div class="ctas">
+          <a class="btn btn-ghost" href="https://github.com/TravelingTice/PostPeak">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+            Browse the code
+          </a>
+        </div>
+      </div>
+      <pre class="code" aria-label="Excerpt from EngagementModel.swift"><span class="k">static let</span> <span class="t">x</span>: [[Double]] = [
+  <span>// 00 … 08    09   10   11   12</span>
+  [15, … 68,   78,  82,  76,  78, …], <span>// Mon</span>
+  [16, … 82,  <span class="hot">100</span>,  96,  86,  90, …], <span>// Tue</span>
+  [16, … 80,   96,  94,  84,  88, …], <span>// Wed</span>
+  …
+]
+
+<span class="k">let</span> mu = (<span class="t">1</span> - cos(fraction * .pi)) / <span class="t">2</span>
+<span class="k">let</span> score = start * (<span class="t">1</span> - mu) + end * mu</pre>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="maker">
+      <img src="img/icon.png" alt="" width="40" height="40">
+      <div>PostPeak is made by <a href="https://ticekralt.com">Tice Kralt</a></div>
+    </div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/TravelingTice/PostPeak/releases/latest/download/PostPeak.zip">Download</a>
+      <a href="https://github.com/TravelingTice/PostPeak">GitHub</a>
+      <a href="https://ticekralt.com">ticekralt.com</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+const X = [
+  [15,12,12,15,20,25,35,50,68,78,82,76,78,75,68,60,52,45,40,38,35,30,24,18],
+  [16,14,14,18,24,30,42,60,82,100,96,86,90,86,78,68,58,50,44,40,36,30,24,18],
+  [16,14,14,18,24,30,42,58,80,96,94,84,88,84,76,66,56,48,42,38,34,28,22,18],
+  [16,14,14,18,24,30,40,56,76,92,90,82,88,86,80,72,62,52,44,38,34,28,22,18],
+  [15,12,12,16,22,28,38,52,70,80,78,68,60,50,42,34,28,24,22,20,18,16,15,14],
+  [12,10,10,12,15,18,22,26,32,36,38,36,34,32,30,28,25,22,20,20,18,16,14,12],
+  [12,10,10,12,15,18,22,26,32,36,38,38,38,38,38,40,42,45,48,50,48,40,30,20],
+];
+const R = [
+  [15,14,16,22,32,48,74,88,92,84,74,78,76,68,58,48,40,34,30,28,25,22,18,16],
+  [16,15,18,24,35,54,82,96,100,90,78,82,80,72,60,50,42,36,32,28,25,22,18,16],
+  [16,15,18,24,35,54,80,94,98,88,76,80,78,70,58,48,40,34,30,28,24,20,18,16],
+  [16,15,18,24,34,50,76,90,94,86,74,78,76,68,56,48,40,34,30,26,22,18,16,15],
+  [14,12,15,20,30,44,66,78,80,72,62,60,54,44,36,28,24,20,18,16,15,14,12,12],
+  [12,10,12,14,18,22,28,36,42,44,42,38,34,30,26,24,22,20,18,16,14,12,12,12],
+  [12,10,12,15,20,28,40,52,62,66,64,58,52,46,42,40,38,36,34,30,26,22,18,14],
+];
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const COLORS = { cold: '#34c759', warm: '#ff9500', hot: '#ff3b30' };
+
+const partsCache = new Map();
+function parts(date, timeZone) {
+  let f = partsCache.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+    partsCache.set(timeZone, f);
+  }
+  const p = {};
+  for (const x of f.formatToParts(date)) p[x.type] = x.value;
+  return { day: DAYS.indexOf(p.weekday), hour: +p.hour % 24, minute: +p.minute };
+}
+function raw(table, date) {
+  const { day, hour, minute } = parts(date, 'America/New_York');
+  const start = table[day][hour];
+  const end = hour === 23 ? table[(day + 1) % 7][0] : table[day][hour + 1];
+  const mu = (1 - Math.cos(minute / 60 * Math.PI)) / 2;
+  return start * (1 - mu) + end * mu;
+}
+function score(platform, date) {
+  if (platform === 'x') return raw(X, date);
+  if (platform === 'reddit') return raw(R, date);
+  return Math.max(raw(X, date), raw(R, date));
+}
+const tierOf = s => (s = Math.round(s)) >= 70 ? 'hot' : s >= 40 ? 'warm' : 'cold';
+const tierName = { cold: 'cold', warm: 'warm', hot: 'hot' };
+
+function nextWhere(platform, from, test) {
+  const step = 15 * 60e3;
+  let t = Math.floor(from / step) * step + step;
+  for (let i = 0; i < 7 * 96; i++, t += step) if (test(Math.round(score(platform, new Date(t))))) return new Date(t);
+  return null;
+}
+
+function fmt(date, opts, timeZone = LOCAL_TZ) {
+  return new Intl.DateTimeFormat(undefined, { timeZone, ...opts }).format(date);
+}
+const hm = (d, tz) => fmt(d, { hour: '2-digit', minute: '2-digit' }, tz);
+const dhm = (d, tz) => fmt(d, { weekday: 'short', hour: '2-digit', minute: '2-digit' }, tz);
+function zoneName(date, tz = LOCAL_TZ) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(date);
+  return p.find(x => x.type === 'timeZoneName').value.replace('GMT', 'UTC');
+}
+function duration(ms) {
+  const m = Math.max(0, Math.round(ms / 60e3)), h = Math.floor(m / 60);
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
+  return h ? `${h}h ${m % 60}m` : `${m}m`;
+}
+const sameLocalDay = (a, b) => fmt(a, { dateStyle: 'short' }) === fmt(b, { dateStyle: 'short' });
+const when = (d, now) => sameLocalDay(d, now) ? hm(d) : dhm(d);
+
+let platform = 'all';
+let hoverX = null;
+const svg = document.getElementById('curve');
+const tip = document.getElementById('tip');
+
+function updateStatus() {
+  const now = new Date();
+  const s = Math.round(score('all', now));
+  document.documentElement.style.setProperty('--tier', COLORS[tierOf(s)]);
+  document.getElementById('bar-score').textContent = s + '%';
+  document.getElementById('clock').textContent = dhm(now);
+
+  const ps = Math.round(score(platform, now));
+  const t = tierOf(ps);
+  const label = platform === 'all' ? 'for X and Reddit' : platform === 'x' ? 'on X' : 'on Reddit';
+  let sentence;
+  if (t === 'hot') {
+    const end = nextWhere(platform, now, v => v < 70);
+    sentence = `It's the golden window ${label} for another ${duration(end - now)}.`;
+  } else {
+    const next = nextWhere(platform, now, v => v >= 70);
+    sentence = next ? `The next hot window ${label} opens ${when(next, now)}, in ${duration(next - now)}.` : '';
+  }
+  document.getElementById('live-now').innerHTML =
+    `Right now it's <span class="score num" style="color:${COLORS[t]}">${ps}%</span>, ${tierName[t]}, at ${hm(now)} ${zoneName(now)}. ${sentence}`;
+}
+
+function drawCurve() {
+  const now = Date.now();
+  const from = now - 2 * 3600e3, to = now + 22 * 3600e3;
+  const W = svg.clientWidth, H = svg.clientHeight;
+  const padL = 34, padR = 8, padT = 22, padB = 30;
+  const x = t => padL + (t - from) / (to - from) * (W - padL - padR);
+  const y = s => padT + (1 - s / 100) * (H - padT - padB);
+  const pts = [];
+  for (let t = from; t <= to; t += 10 * 60e3) pts.push([t, score(platform, new Date(t))]);
+  const line = pts.map(([t, s], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(s).toFixed(1)}`).join('');
+  const area = `${line}L${x(to)},${y(0)}L${x(from)},${y(0)}Z`;
+  const yy = v => y(v).toFixed(1);
+
+  const narrow = W < 560;
+  const stepH = narrow ? 6 : 3;
+  let ticks = '';
+  const firstHour = Math.ceil(from / 3600e3) * 3600e3;
+  for (let t = firstHour; t <= to - 3600e3; t += 3600e3) {
+    const p = parts(new Date(t), LOCAL_TZ);
+    if (p.minute !== 0 || p.hour % stepH) continue;
+    const label = p.hour === 0 ? DAYS[p.day] : fmt(new Date(t), { hour: 'numeric' });
+    ticks += `<line x1="${x(t)}" x2="${x(t)}" y1="${padT}" y2="${y(0)}" stroke="rgba(237,230,255,.07)"/>
+      <text x="${x(t)}" y="${H - 9}" text-anchor="middle" font-size="12" fill="${p.hour === 0 ? '#ede6ff' : '#a99bc9'}" font-weight="${p.hour === 0 ? 700 : 400}">${label}</text>`;
+  }
+  const nowS = score(platform, new Date(now));
+  const nowC = COLORS[tierOf(nowS)];
+  let hover = '';
+  if (hoverX !== null) {
+    const t = from + (hoverX - padL) / (W - padL - padR) * (to - from);
+    if (t >= from && t <= to) {
+      const s = score(platform, new Date(t));
+      const c = COLORS[tierOf(s)];
+      hover = `<line x1="${hoverX}" x2="${hoverX}" y1="${padT}" y2="${y(0)}" stroke="rgba(237,230,255,.35)"/>
+        <circle cx="${hoverX}" cy="${y(s)}" r="5" fill="${c}"/>`;
+      const d = new Date(t);
+      tip.innerHTML = `<b>${dhm(d)} ${zoneName(d)}</b><span>${dhm(d, 'America/New_York')} ${zoneName(d, 'America/New_York')}</span><b style="color:${c}">${Math.round(s)}%, ${tierName[tierOf(s)]}</b>`;
+      tip.style.left = Math.min(Math.max(hoverX, 90), W - 90) + 'px';
+      tip.classList.add('on');
+    }
+  } else tip.classList.remove('on');
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="heat" gradientUnits="userSpaceOnUse" x1="0" y1="${yy(0)}" x2="0" y2="${yy(100)}">
+        <stop offset=".395" stop-color="${COLORS.cold}"/><stop offset=".395" stop-color="${COLORS.warm}"/>
+        <stop offset=".695" stop-color="${COLORS.warm}"/><stop offset=".695" stop-color="${COLORS.hot}"/>
+      </linearGradient>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <mask id="m"><path d="${area}" fill="url(#fade)"/></mask>
+    </defs>
+    ${ticks}
+    ${[40, 70].map(v => `<line x1="${padL}" x2="${W - padR}" y1="${yy(v)}" y2="${yy(v)}" stroke="rgba(237,230,255,.22)" stroke-dasharray="4 5"/>
+      <text x="${padL - 8}" y="${+yy(v) + 4}" text-anchor="end" font-size="12" fill="#a99bc9">${v}</text>`).join('')}
+    <rect x="0" y="0" width="${W}" height="${H}" fill="url(#heat)" mask="url(#m)"/>
+    <path d="${line}" fill="none" stroke="url(#heat)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="${x(now)}" x2="${x(now)}" y1="${padT - 6}" y2="${y(0)}" stroke="rgba(237,230,255,.5)"/>
+    <text x="${x(now)}" y="${padT - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#ede6ff">Now</text>
+    <circle class="pulse" cx="${x(now)}" cy="${y(nowS)}" r="6" fill="${nowC}"/>
+    <circle cx="${x(now)}" cy="${y(nowS)}" r="6" fill="${nowC}" stroke="#fff" stroke-width="2.5"/>
+    ${hover}`;
+}
+
+function onPointer(e) {
+  const r = svg.getBoundingClientRect();
+  hoverX = e.clientX - r.left;
+  drawCurve();
+}
+svg.addEventListener('pointermove', onPointer);
+svg.addEventListener('pointerdown', onPointer);
+svg.addEventListener('pointerleave', () => { hoverX = null; drawCurve(); });
+
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  platform = b.dataset.p;
+  document.querySelectorAll('.seg button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  updateStatus();
+  drawCurve();
+}));
+
+const tzSelect = document.getElementById('tz');
+function fillZones() {
+  const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [LOCAL_TZ];
+  if (!zones.includes(LOCAL_TZ)) zones.unshift(LOCAL_TZ);
+  tzSelect.innerHTML = zones.map(z => `<option value="${z}"${z === LOCAL_TZ ? ' selected' : ''}>${z.replace(/_/g, ' ')}</option>`).join('');
+}
+function drawHeatmap() {
+  const tz = tzSelect.value;
+  const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const now = Date.now();
+  const start = Math.floor(now / 3600e3) * 3600e3;
+  for (let i = 0; i < 168; i++) {
+    const t = new Date(start + i * 3600e3);
+    const p = parts(t, tz);
+    grid[p.day][p.hour] = score('all', t);
+  }
+  const cur = parts(new Date(now), tz);
+  let html = '<span></span>';
+  for (let h = 0; h < 24; h++) html += `<span class="hr">${h % 6 === 0 ? String(h).padStart(2, '0') : ''}</span>`;
+  grid.forEach((row, d) => {
+    html += `<span class="day">${DAYS[d]}</span>`;
+    row.forEach((s, h) => {
+      const t = tierOf(s);
+      const pct = Math.round(25 + 75 * s / 100);
+      const isNow = d === cur.day && h === cur.hour;
+      html += `<span class="cell${isNow ? ' now' : ''}" style="background:color-mix(in srgb, ${COLORS[t]} ${pct}%, #140c26)" title="${DAYS[d]} ${String(h).padStart(2, '0')}:00, ${Math.round(s)}% ${tierName[t]}"></span>`;
+    });
+  });
+  document.getElementById('heatmap').innerHTML = html;
+}
+tzSelect.addEventListener('change', drawHeatmap);
+
+document.getElementById('copy').addEventListener('click', async e => {
+  try {
+    await navigator.clipboard.writeText(document.getElementById('cmd').textContent);
+    e.target.textContent = 'Copied';
+  } catch { e.target.textContent = 'Select it'; }
+  setTimeout(() => (e.target.textContent = 'Copy'), 1600);
+});
+
+function tick() { updateStatus(); drawCurve(); }
+fillZones();
+drawHeatmap();
+tick();
+new ResizeObserver(drawCurve).observe(svg);
+setTimeout(() => { tick(); setInterval(tick, 60e3); }, 60e3 - Date.now() % 60e3);
+</script>
+</body>
+</html>

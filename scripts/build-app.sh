@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 ICONSET=build/AppIcon.iconset
 APP=build/PostPeak.app
 
-swift build -c release
+swift build -c release --arch arm64 --arch x86_64
 rm -rf "$APP" "$ICONSET"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ICONSET"
 
@@ -18,7 +18,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-cp .build/release/PostPeak "$APP/Contents/MacOS/PostPeak"
+cp .build/apple/Products/Release/PostPeak "$APP/Contents/MacOS/PostPeak"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
