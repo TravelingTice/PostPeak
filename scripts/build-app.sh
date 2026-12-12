@@ -38,5 +38,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-codesign --force --sign - "$APP"
-echo "Built $APP"
+# SIGN_ID="Developer ID Application: …" NOTARY_PROFILE=notary ./scripts/build-app.sh for a distributable build
+if [ -n "${SIGN_ID:-}" ]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"
+else
+  codesign --force --sign - "$APP"
+fi
+
+ZIP=build/PostPeak.zip
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$APP"
+  rm -f "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+fi
+echo "Built $APP and $ZIP"

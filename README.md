@@ -19,6 +19,9 @@ Requires macOS 14+ and Xcode / Swift 5.9+. Zero dependencies.
 ```sh
 ./scripts/build-app.sh             # → build/PostPeak.app
 cp -R build/PostPeak.app /Applications/ && open /Applications/PostPeak.app
+
+# signed + notarized release build
+SIGN_ID="Developer ID Application: …" NOTARY_PROFILE=<notarytool profile> ./scripts/build-app.sh
 swift test                         # model tests (timezones, DST, interpolation, next-peak search)
 ```
 

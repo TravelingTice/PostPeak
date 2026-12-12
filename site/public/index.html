@@ -205,7 +205,7 @@
   .honest li strong { display: block; color: var(--text); font-weight: 600; }
 
   /* Install */
-  .steps { list-style: none; counter-reset: s; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px clamp(28px, 5vw, 72px); max-width: 980px; }
+  .steps { list-style: none; counter-reset: s; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px clamp(28px, 4vw, 56px); }
   .steps li { counter-increment: s; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 16px; }
   .steps li::before {
     content: counter(s); display: grid; place-items: center;
@@ -214,15 +214,6 @@
   }
   .steps strong { color: var(--text); display: block; font-weight: 600; margin-bottom: 4px; }
   code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
-  .cmd {
-    display: flex; align-items: center; gap: 8px; margin-top: 10px;
-    background: var(--plum); border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 8px 10px;
-  }
-  .cmd code { overflow-x: auto; white-space: nowrap; flex: 1; color: var(--text); scrollbar-width: none; }
-  .cmd button {
-    font: inherit; font-size: 12px; font-weight: 600; color: var(--text);
-    background: var(--plum-2); border: 0; border-radius: 6px; padding: 5px 9px; cursor: pointer; flex: none;
-  }
 
   /* Open source */
   .oss { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
@@ -306,7 +297,7 @@
             Source on GitHub
           </a>
         </div>
-        <p class="fine">Free and open source. Needs macOS 14 Sonoma or later, runs on Apple Silicon and Intel.</p>
+        <p class="fine">Free and open source. Signed and notarized by Apple. Needs macOS 14 Sonoma or later, runs on Apple Silicon and Intel.</p>
       </div>
       <div class="shot-hang">
         <img src="img/main.webp" width="360" height="590" alt="The PostPeak popover: a 61% warm score, a countdown to the next hot window, a 24-hour activity curve, X and Reddit scores and a seven-day overview." fetchpriority="high">
@@ -429,7 +420,7 @@
             <li><strong>Your own analytics</strong>Scores come from published engagement studies, not from your followers. Your audience may differ.</li>
             <li><strong>Every network</strong>Only X and Reddit for now, tuned for English-speaking tech audiences.</li>
             <li><strong>Windows, Linux or older Macs</strong>It needs macOS 14 Sonoma or later.</li>
-            <li><strong>A one-click first launch</strong>The app isn't notarized by Apple yet, so macOS asks you to approve it once.</li>
+            <li><strong>Automatic updates</strong>There's no built-in updater yet. New versions appear on the GitHub releases page.</li>
           </ul>
         </div>
       </div>
@@ -438,14 +429,11 @@
 
   <section id="install">
     <div class="wrap">
-      <h2>Install in a minute.</h2>
+      <h2>Install in three steps.</h2>
       <ol class="steps">
         <li><strong>Download</strong><a href="https://github.com/TravelingTice/PostPeak/releases/latest/download/PostPeak.zip">PostPeak.zip</a> from the latest GitHub release.</li>
         <li><strong>Move it to Applications</strong>Unzip and drag PostPeak into your Applications folder.</li>
-        <li><strong>Approve it once</strong>Open it. If macOS blocks it, go to System Settings, Privacy &amp; Security and click Open Anyway. Or run:
-          <div class="cmd"><code id="cmd">xattr -dr com.apple.quarantine /Applications/PostPeak.app</code><button type="button" id="copy">Copy</button></div>
-        </li>
-        <li><strong>Look up</strong>The dot and score appear in your menu bar. On a MacBook with a notch, a crowded menu bar can hide it behind the notch, so free up some space if you don't see it.</li>
+        <li><strong>Open it</strong>PostPeak is signed and notarized by Apple, so it opens like any other app. The dot and score appear in your menu bar. On a MacBook with a notch, a crowded menu bar can hide it behind the notch, so free up some space if you don't see it.</li>
       </ol>
     </div>
   </section>
@@ -702,14 +690,6 @@ function drawHeatmap() {
   document.getElementById('heatmap').innerHTML = html;
 }
 tzSelect.addEventListener('change', drawHeatmap);
-
-document.getElementById('copy').addEventListener('click', async e => {
-  try {
-    await navigator.clipboard.writeText(document.getElementById('cmd').textContent);
-    e.target.textContent = 'Copied';
-  } catch { e.target.textContent = 'Select it'; }
-  setTimeout(() => (e.target.textContent = 'Copy'), 1600);
-});
 
 function tick() { updateStatus(); drawCurve(); }
 fillZones();
